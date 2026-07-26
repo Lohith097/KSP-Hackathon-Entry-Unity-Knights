@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSP SmartSight — AI Crime Intelligence & Analytics Platform</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS & JS for Live Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .pulse-alert {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        #map { height: 480px; width: 100%; border-radius: 0.5rem; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center space-x-4">
+            <div class="bg-amber-500/20 text-amber-400 p-2 rounded-lg border border-amber-500/30">
+                <i class="fa-solid font-bold fa-shield-halved text-2xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="font-bold text-lg text-slate-100 tracking-wide">KSP SMARTSIGHT</h1>
+                    <span class="bg-blue-600/30 text-blue-400 border border-blue-500/30 text-xs px-2 py-0.5 rounded font-mono">v2.4 Live</span>
+                    <span class="bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs px-2 py-0.5 rounded font-mono">Zoho Catalyst Powered</span>
+                </div>
+                <p class="text-xs text-slate-400">State Crime Records Bureau (SCRB) — Karnataka State Police</p>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex space-x-1 bg-slate-950 p-1 rounded-lg border border-slate-800 text-sm">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-2 rounded-md font-medium transition text-blue-400 bg-slate-800">
+                <i class="fa-solid fa-chart-pie mr-2"></i>SCRB Command Center
+            </button>
+            <button onclick="switchTab('comparison')" id="tab-comparison" class="px-4 py-2 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                <i class="fa-solid fa-code-compare mr-2"></i>Comparative FIR Analysis
+            </button>
+            <button onclick="switchTab('network')" id="tab-network" class="px-4 py-2 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                <i class="fa-solid fa-diagram-project mr-2"></i>Network Link Graph
+            </button>
+            <button onclick="switchTab('ingestion')" id="tab-ingestion" class="px-4 py-2 rounded-md font-medium transition text-slate-400 hover:text-slate-200">
+                <i class="fa-solid fa-file-arrow-up mr-2"></i>FIR Ingestion (Zia AI)
+            </button>
+        </nav>
+
+        <div class="flex items-center space-x-3 text-xs">
+            <div class="text-right">
+                <p class="font-semibold text-slate-200">Inspector General Console</p>
+                <p class="text-slate-400">Unit ID: 10443 (Bengaluru South)</p>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-amber-400">
+                KSP
+            </div>
+        </div>
+    </header>
+
+    <!-- Global Alert Ticker -->
+    <div class="bg-red-950/80 border-b border-red-800/60 px-6 py-2 flex items-center justify-between text-xs text-red-200">
+        <div class="flex items-center space-x-3">
+            <span class="pulse-alert bg-red-600 text-white font-bold px-2 py-0.5 rounded text-[10px] tracking-wider uppercase">Spike Alert</span>
+            <span class="font-semibold text-red-100">CRIME BURST DETECTED:</span>
+            <span>4 Bike-borne Chain Snatching incidents reported in South-East Bengaluru within 120 mins. Pattern matches M.O. Cluster #MO-409.</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Catalyst Signals Triggered</span>
+            <button onclick="switchTab('comparison')" class="underline font-semibold hover:text-white">Investigate Pattern</button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 max-w-7xl w-full mx-auto">
+
+        <!-- TAB 1: COMMAND CENTER & GEOSPATIAL MAPS -->
+        <div id="view-dashboard" class="space-y-6">
+            <!-- Metrics Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                    <div class="flex justify-between items-start text-slate-400">
+                        <span class="text-xs uppercase font-semibold">Total FIRs Today</span>
+                        <i class="fa-solid fa-folder-open text-blue-400"></i>
+                    </div>
+                    <div class="text-2xl font-bold mt-2 text-white">142 <span class="text-xs text-emerald-400 font-normal"><i class="fa-solid fa-arrow-down mr-1"></i>4.2%</span></div>
+                    <p class="text-xs text-slate-500 mt-1">Across 31 Districts</p>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                    <div class="flex justify-between items-start text-slate-400">
+                        <span class="text-xs uppercase font-semibold">Active Red Zones</span>
+                        <i class="fa-solid fa-fire text-red-400"></i>
+                    </div>
+                    <div class="text-2xl font-bold mt-2 text-red-400">03 <span class="text-xs text-red-400 font-normal"><i class="fa-solid fa-arrow-up mr-1"></i>2 New</span></div>
+                    <p class="text-xs text-slate-500 mt-1">Koramangala, Electronic City, Anekal</p>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                    <div class="flex justify-between items-start text-slate-400">
+                        <span class="text-xs uppercase font-semibold">M.O. Pattern Matches</span>
+                        <i class="fa-solid fa-brain text-amber-400"></i>
+                    </div>
+                    <div class="text-2xl font-bold mt-2 text-amber-400">89.4%</div>
+                    <p class="text-xs text-slate-500 mt-1">Catalyst QuickML RAG Search</p>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                    <div class="flex justify-between items-start text-slate-400">
+                        <span class="text-xs uppercase font-semibold">Repeat Offenders Tagged</span>
+                        <i class="fa-solid fa-user-ninja text-purple-400"></i>
+                    </div>
+                    <div class="text-2xl font-bold mt-2 text-purple-400">18</div>
+                    <p class="text-xs text-slate-500 mt-1">Linked across station boundaries</p>
+                </div>
+            </div>
+
+            <!-- Map and Analytics Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Interactive Heatmap Container -->
+                <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col space-y-3">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="font-semibold text-slate-100 flex items-center gap-2">
+                                <i class="fa-solid fa-map-location-dot text-blue-400"></i>
+                                Spatiotemporal Crime Cluster Heatmap (Bengaluru)
+                            </h3>
+                            <p class="text-xs text-slate-400">Real-time GPS plot from CaseMaster.latitude / longitude</p>
+                        </div>
+                        <div class="flex space-x-2">
+                            <select id="crime-filter" onchange="updateMapMarkers()" class="bg-slate-950 border border-slate-700 text-xs text-slate-300 rounded px-2 py-1">
+                                <option value="all">All Offences (Major Heads)</option>
+                                <option value="snatching">Chain / Phone Theft (Robbery)</option>
+                                <option value="vehicle">Vehicle Theft</option>
+                                <option value="cyber">Financial Fraud</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Map Box -->
+                    <div id="map"></div>
+                </div>
+
+                <!-- Active Anomaly Sidebar -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col space-y-4">
+                    <h3 class="font-semibold text-slate-100 text-sm flex items-center justify-between">
+                        <span><i class="fa-solid fa-bolt text-amber-400 mr-2"></i>Emerging Crime Clusters</span>
+                        <span class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-400">Live Feed</span>
+                    </h3>
+
+                    <div class="space-y-3 flex-1 overflow-y-auto pr-1">
+                        <!-- Cluster Item 1 -->
+                        <div onclick="switchTab('comparison')" class="p-3 bg-slate-950 rounded-lg border border-red-900/50 hover:border-red-500 cursor-pointer transition">
+                            <div class="flex justify-between items-start">
+                                <span class="bg-red-500/20 text-red-400 border border-red-500/30 text-[10px] font-bold px-2 py-0.5 rounded">HEINOUS / SPIKE</span>
+                                <span class="text-xs text-slate-500">18 mins ago</span>
+                            </div>
+                            <h4 class="font-semibold text-slate-200 text-xs mt-2">Koramangala 5th Block - Bike Snatching</h4>
+                            <p class="text-[11px] text-slate-400 mt-1">2 suspects on Pulsar motorcycle targeting lone pedestrians at signal junctions.</p>
+                            <div class="mt-2 flex justify-between items-center text-[10px] text-slate-500">
+                                <span>Station: Koramangala PS</span>
+                                <span class="text-amber-400 font-mono">Similarity: 94.2%</span>
+                            </div>
+                        </div>
+
+                        <!-- Cluster Item 2 -->
+                        <div onclick="switchTab('comparison')" class="p-3 bg-slate-950 rounded-lg border border-slate-800 hover:border-blue-500 cursor-pointer transition">
+                            <div class="flex justify-between items-start">
+                                <span class="bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[10px] font-bold px-2 py-0.5 rounded">PROPERTY OFFENCE</span>
+                                <span class="text-xs text-slate-500">1 hr ago</span>
+                            </div>
+                            <h4 class="font-semibold text-slate-200 text-xs mt-2">Sarjapur Road - Apartment Theft</h4>
+                            <p class="text-[11px] text-slate-400 mt-1">Daylight break-in using specialized lock picking tools.</p>
+                            <div class="mt-2 flex justify-between items-center text-[10px] text-slate-500">
+                                <span>Station: Bellandur PS</span>
+                                <span class="text-blue-400 font-mono">Similarity: 88.1%</span>
+                            </div>
+                        </div>
+
+                        <!-- Cluster Item 3 -->
+                        <div onclick="switchTab('comparison')" class="p-3 bg-slate-950 rounded-lg border border-slate-800 hover:border-blue-500 cursor-pointer transition">
+                            <div class="flex justify-between items-start">
+                                <span class="bg-purple-500/20 text-purple-400 border border-purple-500/30 text-[10px] font-bold px-2 py-0.5 rounded">CYBER CRIME</span>
+                                <span class="text-xs text-slate-500">3 hrs ago</span>
+                            </div>
+                            <h4 class="font-semibold text-slate-200 text-xs mt-2">Electronic City - APK Mule Scam</h4>
+                            <p class="text-[11px] text-slate-400 mt-1">WhatsApp message promising electricity bill refund via malicious link.</p>
+                            <div class="mt-2 flex justify-between items-center text-[10px] text-slate-500">
+                                <span>Station: CEN Cyber PS</span>
+                                <span class="text-purple-400 font-mono">Similarity: 91.5%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: SIDE-BY-SIDE COMPARATIVE FIR VIEW -->
+        <div id="view-comparison" class="hidden space-y-6">
+            <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+                <div>
+                    <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-code-compare text-amber-400"></i>
+                        AI-Powered Side-by-Side FIR Comparison Engine
+                    </h2>
+                    <p class="text-xs text-slate-400">Cross-station Modus Operandi (M.O.) matching powered by Zoho Catalyst QuickML (RAG)</p>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span class="text-xs text-slate-400">Select Active Case:</span>
+                    <select id="case-selector" onchange="loadCaseComparison()" class="bg-slate-950 border border-slate-700 text-xs text-amber-400 font-mono rounded px-3 py-1.5 font-semibold">
+                        <option value="104430006202600001">FIR: 104430006202600001 (Koramangala - Chain Snatching)</option>
+                        <option value="104430006202600088">FIR: 104430006202600088 (Bellandur - Lock Break-in)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Dual Panel Comparison View -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Panel 1: Currently Open Active FIR -->
+                <div class="bg-slate-900 border border-blue-500/40 rounded-xl p-5 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                        <div>
+                            <span class="bg-blue-500/20 text-blue-400 border border-blue-500/40 text-[10px] font-bold px-2 py-0.5 rounded">PRIMARY ACTIVE FIR</span>
+                            <h3 class="font-bold text-slate-100 text-sm mt-1" id="active-fir-no">Crime No: 104430006202600001</h3>
+                        </div>
+                        <span class="text-xs font-mono text-slate-400" id="active-station">Police Station: Koramangala (ID: 443)</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Incident Date & Time:</span>
+                            <span class="font-semibold text-slate-200" id="active-date">26-07-2026 19:30 IST</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Acts & Sections:</span>
+                            <span class="font-semibold text-amber-400" id="active-act">BNS Sec 304 (Snatching) / IPC 379</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-3 rounded border border-slate-800 space-y-2">
+                        <span class="text-xs font-semibold text-slate-400 block uppercase">Modus Operandi & Brief Facts (CaseMaster.BriefFacts)</span>
+                        <p class="text-xs text-slate-300 leading-relaxed font-mono bg-slate-900/60 p-2.5 rounded border border-slate-800/80" id="active-facts">
+                            Two unknown male persons riding a black Pulsar 220 motorcycle (masked license plate) approached complainant from behind near Koramangala 5th Block junction. Rider slowed down while pillion snatched gold chain weighing 24 grams. Fled towards Hosur Main Road.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Complainant / Victim:</span>
+                            <span class="font-semibold text-slate-200" id="active-victim">Smt. Lakshmi Devi (Age: 42)</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Suspect Description:</span>
+                            <span class="font-semibold text-red-400" id="active-suspect">2 Males (20-25 yrs), Black Helmets</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel 2: AI Matched Historical FIR -->
+                <div class="bg-slate-900 border border-amber-500/40 rounded-xl p-5 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                        <div>
+                            <span class="bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] font-bold px-2 py-0.5 rounded">AI TOP MATCHED HISTORICAL CASE</span>
+                            <h3 class="font-bold text-slate-100 text-sm mt-1" id="match-fir-no">Crime No: 104420005202600042</h3>
+                        </div>
+                        <div class="text-right">
+                            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-bold px-2.5 py-1 rounded-full font-mono" id="match-score">M.O. Similarity: 94.2%</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Historical Registration Date:</span>
+                            <span class="font-semibold text-slate-200" id="match-date">12-06-2026 (1 month ago)</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-500 block">Police Station Jurisdiction:</span>
+                            <span class="font-semibold text-slate-200" id="match-station">Anekal PS (Unit ID: 442)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-3 rounded border border-slate-800 space-y-2">
+                        <span class="text-xs font-semibold text-amber-400 block uppercase"><i class="fa-solid fa-lightbulb mr-1"></i>AI Highlighted Common M.O. Overlaps</span>
+                        <p class="text-xs text-amber-200/90 leading-relaxed font-mono bg-amber-950/20 p-2.5 rounded border border-amber-800/40" id="match-facts">
+                            <mark class="bg-amber-500/30 text-amber-200 px-1">Two unknown male persons</mark> riding a <mark class="bg-amber-500/30 text-amber-200 px-1">black Pulsar motorcycle</mark> targeting women near traffic signals. Pillion snatches gold ornaments and flees towards highway.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-950 p-3 rounded border border-slate-800 flex justify-between items-center text-xs">
+                        <div>
+                            <span class="text-slate-500 block">Identified Suspect Link:</span>
+                            <span class="font-bold text-purple-400" id="match-suspect">Accused: "Kala" Ramesh (PersonID: ACC-8902)</span>
+                        </div>
+                        <button onclick="switchTab('network')" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1.5 rounded transition">
+                            View Suspect Network <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: NETWORK & LINK GRAPH -->
+        <div id="view-network" class="hidden space-y-6">
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex justify-between items-center">
+                <div>
+                    <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-purple-400"></i>
+                        Criminological Association & Suspect Link Graph
+                    </h2>
+                    <p class="text-xs text-slate-400">Tracking repeat offenders (`AccusedMasterID`) across multiple police stations</p>
+                </div>
+                <span class="bg-purple-500/20 text-purple-400 border border-purple-500/30 text-xs px-3 py-1 rounded">Gang Cluster #G-14 Detected</span>
+            </div>
+
+            <!-- Simulated Node Link Visualizer -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center min-h-[420px] relative overflow-hidden">
+                <div class="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-40"></div>
+                
+                <div class="relative z-10 w-full max-w-2xl">
+                    <!-- Central Suspect Node -->
+                    <div class="flex justify-center mb-12">
+                        <div class="bg-purple-950 border-2 border-purple-500 text-purple-200 p-4 rounded-2xl shadow-xl flex items-center space-x-3 w-72">
+                            <div class="w-12 h-12 rounded-full bg-purple-600 flex items-center justify-center text-white text-lg font-bold">
+                                A1
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-sm text-white">Ramesh @ "Kala" Ramesh</h4>
+                                <p class="text-xs text-purple-300">PersonID: ACC-8902</p>
+                                <p class="text-[10px] text-purple-400 mt-0.5">Linked to 5 FIRs across 3 Districts</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SVG Connections -->
+                    <div class="grid grid-cols-3 gap-6 text-center">
+                        <!-- Node 1 -->
+                        <div class="bg-slate-950 border border-red-500/50 p-3 rounded-xl">
+                            <span class="bg-red-500/20 text-red-400 text-[10px] px-2 py-0.5 rounded font-mono">FIR 104430006202600001</span>
+                            <h5 class="text-xs font-semibold text-slate-200 mt-2">Koramangala PS</h5>
+                            <p class="text-[11px] text-slate-400 mt-1">Chain Snatching (2026)</p>
+                            <span class="text-[10px] text-amber-400 mt-2 block">Role: Primary Accused</span>
+                        </div>
+
+                        <!-- Node 2 -->
+                        <div class="bg-slate-950 border border-blue-500/50 p-3 rounded-xl">
+                            <span class="bg-blue-500/20 text-blue-400 text-[10px] px-2 py-0.5 rounded font-mono">FIR 104420005202600042</span>
+                            <h5 class="text-xs font-semibold text-slate-200 mt-2">Anekal PS</h5>
+                            <p class="text-[11px] text-slate-400 mt-1">Robbery at Signal (2026)</p>
+                            <span class="text-[10px] text-emerald-400 mt-2 block">Status: Arrested (Bail)</span>
+                        </div>
+
+                        <!-- Node 3 -->
+                        <div class="bg-slate-950 border border-purple-500/50 p-3 rounded-xl">
+                            <span class="bg-purple-500/20 text-purple-400 text-[10px] px-2 py-0.5 rounded font-mono">Associate: ACC-9011</span>
+                            <h5 class="text-xs font-semibold text-slate-200 mt-2">Vikas @ "Pulsar" Vikas</h5>
+                            <p class="text-[11px] text-slate-400 mt-1">Motorcycle Provider</p>
+                            <span class="text-[10px] text-red-400 mt-2 block">Status: Absconding</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: FIR INGESTION & AI PARSING -->
+        <div id="view-ingestion" class="hidden space-y-6">
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+                <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-file-arrow-up text-emerald-400"></i>
+                    Multilingual FIR Digitization & Schema Extractor (Zia OCR)
+                </h2>
+                <p class="text-xs text-slate-400">Translates Kannada FIR copies, extracts schema entities, and auto-populates CaseMaster tables</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Dropzone Box -->
+                <div class="bg-slate-900 border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-xl p-8 flex flex-col items-center justify-center text-center space-y-4 cursor-pointer transition" onclick="simulateFileUpload()">
+                    <div class="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-2xl">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-slate-200 text-sm">Upload Physical FIR PDF / Image (Kannada or English)</h4>
+                        <p class="text-xs text-slate-400 mt-1">Supports Scanned Documents, FIR Formats, or Handwritten Sheets</p>
+                    </div>
+                    <button class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+                        Simulate FIR Upload & Extract
+                    </button>
+                </div>
+
+                <!-- Extraction Console Output -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                        <span class="text-slate-400">Zia Services Pipeline Status:</span>
+                        <span id="ocr-status" class="text-emerald-400 font-bold">Ready for Ingestion</span>
+                    </div>
+
+                    <div id="ocr-output" class="bg-slate-950 p-4 rounded border border-slate-800 text-slate-300 space-y-2 h-56 overflow-y-auto">
+                        <p class="text-slate-500">// Upload a document to trigger Catalyst Zia Services OCR & QuickML RAG indexing...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Global Footer -->
+    <footer class="bg-slate-900 border-t border-slate-800 px-6 py-3 text-center text-xs text-slate-500">
+        Karnataka State Police Datathon 2026 — Built with Zoho Catalyst (Serverless Functions, Data Store, QuickML, Zia Services)
+    </footer>
+
+    <!-- Interactive JS Script -->
+    <script>
+        // Tab Switcher Logic
+        function switchTab(tabName) {
+            const tabs = ['dashboard', 'comparison', 'network', 'ingestion'];
+            tabs.forEach(tab => {
+                document.getElementById(`view-${tab}`).classList.add('hidden');
+                document.getElementById(`tab-${tab}`).classList.remove('bg-slate-800', 'text-blue-400');
+                document.getElementById(`tab-${tab}`).classList.add('text-slate-400');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`).classList.add('bg-slate-800', 'text-blue-400');
+            document.getElementById(`tab-${tabName}`).classList.remove('text-slate-400');
+
+            if(tabName === 'dashboard') {
+                setTimeout(() => { map.invalidateSize(); }, 200);
+            }
+        }
+
+        // Initialize Leaflet Map
+        let map = L.map('map').setView([12.9352, 77.6245], 12); // Koramangala / Bengaluru South
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Map Markers Data
+        const crimePoints = [
+            { lat: 12.9352, lng: 77.6245, title: "Koramangala - Chain Snatching (Spike)", type: "snatching", severity: "high" },
+            { lat: 12.9121, lng: 77.6445, title: "HSR Layout - Phone Theft", type: "snatching", severity: "high" },
+            { lat: 12.8452, lng: 77.6602, title: "Electronic City - Bike Theft", type: "vehicle", severity: "medium" },
+            { lat: 12.8001, lng: 77.7020, title: "Anekal - Signal Robbery", type: "snatching", severity: "high" },
+            { lat: 12.9279, lng: 77.6834, title: "Bellandur - Daylight House Theft", type: "snatching", severity: "medium" }
+        ];
+
+        let markersGroup = L.layerGroup().addTo(map);
+
+        function updateMapMarkers() {
+            markersGroup.clearLayers();
+            const filter = document.getElementById('crime-filter').value;
+
+            crimePoints.forEach(pt => {
+                if(filter === 'all' || pt.type === filter) {
+                    const color = pt.severity === 'high' ? '#ef4444' : '#f59e0b';
+                    const circle = L.circleMarker([pt.lat, pt.lng], {
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.6,
+                        radius: pt.severity === 'high' ? 12 : 8
+                    }).bindPopup(`<b style="color:black">${pt.title}</b><br><span style="color:black">Coordinates: ${pt.lat}, ${pt.lng}</span>`);
+                    markersGroup.addLayer(circle);
+                }
+            });
+        }
+        updateMapMarkers();
+
+        // Case Comparison Dataset Changer
+        function loadCaseComparison() {
+            const selected = document.getElementById('case-selector').value;
+            if(selected === '104430006202600001') {
+                document.getElementById('active-fir-no').innerText = "Crime No: 104430006202600001";
+                document.getElementById('active-station').innerText = "Police Station: Koramangala (ID: 443)";
+                document.getElementById('match-fir-no').innerText = "Crime No: 104420005202600042";
+                document.getElementById('match-score').innerText = "M.O. Similarity: 94.2%";
+            } else {
+                document.getElementById('active-fir-no').innerText = "Crime No: 104430006202600088";
+                document.getElementById('active-station').innerText = "Police Station: Bellandur (ID: 448)";
+                document.getElementById('match-fir-no').innerText = "Crime No: 104410002202600019";
+                document.getElementById('match-score').innerText = "M.O. Similarity: 88.1%";
+            }
+        }
+
+        // File Upload Simulator
+        function simulateFileUpload() {
+            const status = document.getElementById('ocr-status');
+            const output = document.getElementById('ocr-output');
+            
+            status.innerText = "Processing Zia OCR & Kannada Translation...";
+            status.className = "text-amber-400 font-bold animate-pulse";
+
+            output.innerHTML = `<p class="text-amber-400">> Extracting raw Kannada text from PDF scan...</p>`;
+
+            setTimeout(() => {
+                output.innerHTML += `<p class="text-blue-400">> Zia Machine Translation: Kannada to Standard English completed.</p>`;
+            }, 1000);
+
+            setTimeout(() => {
+                status.innerText = "Schema Extraction Complete";
+                status.className = "text-emerald-400 font-bold";
+                
+                output.innerHTML += `
+                    <p class="text-emerald-400 font-bold mt-2">> POPULATED RELATIONAL SCHEMA (Data Store):</p>
+                    <p class="text-slate-300">• CaseMaster.CrimeNo = "104430006202600099"</p>
+                    <p class="text-slate-300">• CaseMaster.BriefFacts = "Gold chain snatched near bus stop by two helmeted riders."</p>
+                    <p class="text-slate-300">• ActSectionAssociation = "BNS 304, IPC 379"</p>
+                    <p class="text-purple-400 font-bold mt-2">> QuickML Vector Index generated. Matched with 3 past cases!</p>
+                `;
+            }, 2200);
+        }
+    </script>
+</body>
+</html>
